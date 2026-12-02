@@ -1,0 +1,14 @@
+# Builds CMake / CLion
+cmake-build-*/
+build/
+out/
+
+# CLion / JetBrains
+.idea/
+
+# Divers
+*.o
+*.a
+*.log
+.cache/
+compile_commands.json
