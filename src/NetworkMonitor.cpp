@@ -8,67 +8,46 @@
 #include "NetworkMonitor.h"
 #include "net/if.h"
 
-NetworkMonitor::NetworkMonitor() : socket_(::socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE)) {
+NetworkMonitor::NetworkMonitor() : socket_(::socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE)){
     if (!socket_.valid()) {
-        throw std::runtime_error("Failed to create NETLINK_ROUTE socket");
+        throw std::runtime_error("Failed to create NETLINK socket");
     }
 
-    sockaddr_nl address {};
+    sockaddr_nl address{};
     address.nl_family = AF_NETLINK;
     address.nl_groups = RTMGRP_LINK;
-    if (::bind(socket_.get(), reinterpret_cast<sockaddr*>(&address), sizeof(address) ) < 0) {
-        throw std::runtime_error("Failed to bind NETLINK_ROUTE socket");
+
+    if (::bind(socket_.get(), reinterpret_cast<sockaddr*>(&address),sizeof(address)) < 0) {
+        throw std::runtime_error("Failed to bind to NETLINK socket");
     }
-
 }
 
-bool NetworkMonitor::valid() const noexcept {
-    return socket_.valid();
-}
 
 void NetworkMonitor::waitForEvent() const {
-    std::array<char, 8192> buffer {};
-
-    const auto bytesRcv =  ::recv(socket_.get(), buffer.data(), buffer.size(), 0);
-
+    std::array<char, 8192> buffer{};
+    const auto bytesRcv = ::recv(socket_.get(), buffer.data(), buffer.size(), 0);
     if (bytesRcv < 0) {
-        throw std::runtime_error("Failed to receive Netlink message");
+        throw std::runtime_error("Failed to receive netlink event ");
     }
 
-    std::cout << "Received " << bytesRcv << " bytes from Netlink \n";
+    auto *header  = reinterpret_cast<nlmsghdr*>(buffer.data());
 
-    const auto *header = reinterpret_cast<nlmsghdr*>(buffer.data());
-
-    std::cout << "Message length : "\
-              << header->nlmsg_len \
-              << '\n';
-    if (header->nlmsg_type == RTM_NEWLINK) {
-        std::cout << "RTM_NEWLINK received\n";
-        const auto *interfaceInfo = static_cast<ifinfomsg*>(NLMSG_DATA(header));
-
-        std::cout << "Interface index "\
-                  << interfaceInfo->ifi_index \
-                  << '\n';
-        std::cout << "Interface flags "\
-                  << interfaceInfo->ifi_flags \
-                  << '\n';
-
+    if (header ->nlmsg_type == RTM_NEWLINK ) {
+        const auto * linkInfo  = static_cast<ifinfomsg*>(NLMSG_DATA(header));
         std::array<char, IF_NAMESIZE> interfaceName{};
 
-        if (::if_indextoname(static_cast<unsigned int>(interfaceInfo->ifi_index),
-                                        interfaceName.data()) == nullptr) {
-            throw std::runtime_error("Failed to resolve interface name");
+        if (::if_indextoname(static_cast<unsigned int>(linkInfo->ifi_index), interfaceName.data()) == nullptr) {
+            throw std::runtime_error("Failed to resolve network interface name");
         }
-
-        std::cout << "Interface Name : " << interfaceName.data() << '\n';
-
-        const bool isAdminUp = interfaceInfo->ifi_flags & IFF_RUNNING;
-        const bool isRunning = interfaceInfo->ifi_flags & IFF_UP;
-
-        std::cout << "Admin UP: " << std::boolalpha << isAdminUp << '\n';
-        std::cout << "Running: " << isRunning << '\n';
+        const bool isAdminUp = (linkInfo->ifi_flags & IFF_UP) != 0;
+        const bool isRunning =(linkInfo->ifi_flags & IFF_RUNNING) !=0;
+        std::cout << "Link event received\n"
+              << "  Interface : " << interfaceName.data() << '\n'
+              << "  Index     : " << linkInfo->ifi_index << '\n'
+              << "  Admin UP  : " << std::boolalpha << isAdminUp << '\n'
+              << "  Running   : " << std::boolalpha << isRunning << '\n';
     }
-    else if (header->nlmsg_type == RTM_DELLINK) {
-        std::cout << "RTM_DELLINK received\n";
+    else if (header ->nlmsg_type == RTM_DELLINK ) {
+
     }
 }
