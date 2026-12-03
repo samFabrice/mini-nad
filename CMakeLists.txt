@@ -30,15 +30,17 @@ find_package(Threads REQUIRED)
 set(LIB_SOURCES
         src/NetworkInterface.cpp
         src/FileDescriptor.cpp
-        src/FileDescriptor.h
         src/NetworkMonitor.cpp
+        src/FileDescriptor.cpp
+        src/NetlinkParser.cpp
 )
 
 set(LIB_HEADERS
         src/NetworkInterface.h
-        src/FileDescriptor.cpp
         src/FileDescriptor.h
         src/NetworkMonitor.h
+        src/LinkEvent.h
+        src/NetlinkParser.h
 )
 
 add_library(${PROJECT_NAME}_lib STATIC ${LIB_SOURCES} ${LIB_HEADERS}
